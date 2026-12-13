@@ -2,6 +2,14 @@
 
 const DEFAULT_MAX_DEPTH = 10;
 
+// Path segments that would let an input key reach and modify Object.prototype
+// (prototype pollution). Any flat key containing one of them is ignored.
+const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+function _isUnsafePath(path) {
+    return path.some(segment => UNSAFE_KEYS.has(segment));
+}
+
 /**
  * Flattens a nested object into a single-level object with dot-notation keys.
  *
@@ -67,6 +75,8 @@ function _flattenRecursive(obj, prefix, separator, maxDepth, depth) {
 
 /**
  * Unflattens a flat object (dot-notation keys) back into a nested object.
+ * Keys whose path contains `__proto__`, `constructor` or `prototype` are
+ * ignored, so untrusted input (e.g. CSV headers) cannot pollute prototypes.
  *
  * @param {Object} flatObj - The flat object to unflatten
  * @param {Object} [options] - Options
@@ -107,6 +117,9 @@ function unflatten(flatObj, options = {}) {
         const escapedSep = separator.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         const path = flatKey.split(new RegExp(escapedSep));
 
+        // Skip keys like '__proto__.polluted' or 'constructor.prototype.x'
+        if (_isUnsafePath(path)) continue;
+
         _setNestedValue(result, path, value);
     }
 
@@ -114,6 +127,9 @@ function unflatten(flatObj, options = {}) {
 }
 
 function _setNestedValue(obj, path, value) {
+    // Defense in depth: never walk into or write to prototype-related keys
+    if (_isUnsafePath(path)) return;
+
     let current = obj;
     for (let i = 0; i < path.length - 1; i++) {
         const key = path[i];

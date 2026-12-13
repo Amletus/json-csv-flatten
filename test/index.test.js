@@ -125,6 +125,46 @@ describe('unflatten', () => {
     });
 });
 
+// ─── security: prototype pollution ─────────────────────────
+
+describe('unflatten: prototype pollution protection', () => {
+    it('ignores __proto__ path (reported PoC)', () => {
+        const result = unflatten(JSON.parse('{"__proto__.polluted": "yes"}'));
+        assert.strictEqual({}.polluted, undefined);
+        assert.strictEqual(Object.prototype.polluted, undefined);
+        assert.deepStrictEqual(result, {});
+    });
+
+    it('ignores constructor.prototype path', () => {
+        unflatten({ 'constructor.prototype.polluted': 'yes' });
+        assert.strictEqual({}.polluted, undefined);
+    });
+
+    it('ignores unsafe segments anywhere in the path, including the last one', () => {
+        const result = unflatten({
+            'a.__proto__.polluted': 'yes',
+            'a.b.__proto__': 'yes',
+            'a.prototype': 'yes',
+            'a.constructor': 'yes',
+            '__proto__': 'yes',
+        });
+        assert.strictEqual({}.polluted, undefined);
+        assert.strictEqual(Object.getPrototypeOf(result), Object.prototype);
+        assert.deepStrictEqual(result, {});
+    });
+
+    it('ignores unsafe keys with a custom separator', () => {
+        unflatten({ '__proto___polluted': 'yes' }, { separator: '___' });
+        assert.strictEqual({}.polluted, undefined);
+    });
+
+    it('still unflattens safe keys next to unsafe ones', () => {
+        const result = unflatten({ '__proto__.polluted': 'yes', 'user.name': 'John' });
+        assert.strictEqual({}.polluted, undefined);
+        assert.deepStrictEqual(result, { user: { name: 'John' } });
+    });
+});
+
 // ─── round-trip ────────────────────────────────────────────
 
 describe('round-trip (flatten → unflatten)', () => {
