@@ -1,6 +1,6 @@
 {
   "name": "json-csv-flatten",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Flatten deeply nested JSON objects into CSV-ready flat objects (dot notation) and unflatten them back. Handles arrays, depth limits, circular protection, and edge cases.",
   "main": "index.js",
   "types": "index.d.ts",
